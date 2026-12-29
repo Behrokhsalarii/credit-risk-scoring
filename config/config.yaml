@@ -1,0 +1,92 @@
+# =============================================================================
+# config/config.yaml
+# Single source of truth for seeds, split, CV, tuning budgets, the cost model,
+# the scorecard anchor, and fairness flags. Consumed by every module so the
+# whole project shares ONE RANDOM_STATE and ONE set of assumptions.
+# =============================================================================
+
+# ---- Reproducibility -------------------------------------------------------
+# One global seed propagated to numpy, scikit-learn, XGBoost and every split.
+random_state: 42
+
+# ---- Data contract ---------------------------------------------------------
+# UCI Statlog "German Credit" (credit-g). 1000 rows x 21 columns (20 attrs + target).
+# UCI coding: target 1=good, 2=bad. We normalise to default in {0,1} with 1=bad.
+data:
+  raw_path: data/raw/german_credit.csv
+  url: https://archive.ics.uci.edu/ml/machine-learning-databases/statlog/german/german.data
+  expected_rows: 1000
+  expected_cols: 21
+  expected_bad: 300           # rows with default == 1 after normalisation
+  target_col: default         # 1 = bad (default), 0 = good
+  # Protected / sensitive attributes. EXCLUDED from model features by default.
+  protected_attributes: [personal_status_sex, foreign_worker]
+
+# ---- Train / validation / locked-test split --------------------------------
+# Stratified locked test (touched exactly ONCE at the end). Small n -> wide CIs.
+split:
+  test_size: 0.20             # 200 rows, ~60 bads on the 30% base rate
+  # trainval (800 rows, ~240 bads) is used for CV, tuning and OOF calibration.
+
+# ---- Model selection: repeated stratified CV on trainval -------------------
+cv:
+  n_splits: 5
+  n_repeats: 3                # 5 x 3 = 15 outer folds for mean +/- std + paired diffs
+  # EQUAL logged tuning budget per family (see tune.trials).
+
+# ---- Tuning (RandomizedSearchCV, equal budget per family) ------------------
+tune:
+  n_trials: 24                # trials per family -> comparable search effort
+  cv_folds: 3                 # inner CV inside the search
+  scoring: roc_auc
+
+# ---- Cost model for the credit policy (EUR, single-number assumptions) ------
+# These are DECLARED assumptions, not hidden magic numbers.
+cost:
+  lgd: 0.60                   # Loss Given Default
+  ead: 5000.0                 # Exposure At Default (EUR)
+  margin_forgone: 1000.0      # EUR margin lost when a GOOD applicant is declined
+  # Expected loss if a bad is approved = lgd * ead.
+  # Cost ratios explored for sensitivity: bad-approved : good-declined
+  ratios: [3, 5, 10]          # 5:1 is the German-credit literature convention
+  # Capacity / approval-rate constraint scenario (fraction of book approvable).
+  max_approval_rate: 0.95
+
+# ---- Scorecard anchor (the points<->odds contract) -------------------------
+# Score = base_score + (PDO/ln2) * (ln(odds) - ln(base_odds))
+scorecard:
+  pdo: 20                     # points to double the odds
+  base_score: 600             # score at base_odds
+  base_odds: 50.0             # good:bad odds anchored to 600 (=> PD ~ 1/51 ~ 1.96%)
+  round_points: 1             # points rounded to 1 decimal in the table
+
+# ---- WOE binning -----------------------------------------------------------
+woe:
+  n_bins: 5                   # quantile bins for continuous features
+  smoothing: 0.5              # additive smoothing in WOE numerator/denominator
+
+# ---- Fairness --------------------------------------------------------------
+fairness:
+  four_fifths: 0.80           # EEOC four-fifths adverse-impact trigger
+  age_bands: [ [0, 25], [26, 35], [36, 50], [51, 200] ]
+
+# ---- Calibration -----------------------------------------------------------
+calibration:
+  method_choice: oof          # choose sigmoid vs isotonic by OOF Brier + ECE
+  reliability_bins: 10        # quantile bins for the reliability diagram
+  bootstrap_samples: 2000     # bootstrap resamples for locked-test CIs
+  bootstrap_seed: 7
+
+# ---- Paths for artefacts ---------------------------------------------------
+paths:
+  models_dir: models
+  reports_dir: reports
+  figures_dir: reports/figures
+
+# ---- CI fast mode ----------------------------------------------------------
+# CI runs fixture-only with slim budgets for determinism & speed.
+ci_fast:
+  tune_trials: 6
+  cv_folds: 3
+  cv_repeats: 1
+  bootstrap_samples: 200

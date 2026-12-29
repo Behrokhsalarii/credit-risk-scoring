@@ -1,0 +1,73 @@
+{
+  "model": "calibrated logistic-regression-on-WOE (scorecard engine)",
+  "version": "1.0.0",
+  "generated_utc": "2026-12-26T21:54:17.843445+00:00",
+  "git_commit": "unknown",
+  "data_sha256": "7eb37fd5607b3e1a6c866f940bf8a9a0be7da167494c1b81413a8ed8c26662ad",
+  "feature_order": [
+    "duration",
+    "amount",
+    "age",
+    "status",
+    "credit_history",
+    "purpose",
+    "savings",
+    "employment_duration",
+    "installment_rate",
+    "other_debtors",
+    "present_residence",
+    "property",
+    "other_installment_plans",
+    "housing",
+    "number_credits",
+    "job",
+    "people_liable",
+    "telephone"
+  ],
+  "protected_attributes_excluded": [
+    "personal_status_sex",
+    "foreign_worker"
+  ],
+  "scorecard_anchor": {
+    "pdo": 20,
+    "base_score": 600,
+    "base_odds": 50.0,
+    "round_points": 1
+  },
+  "cost_assumptions": {
+    "lgd": 0.6,
+    "ead": 5000.0,
+    "margin_forgone": 1000.0,
+    "ratios": [
+      3,
+      5,
+      10
+    ],
+    "max_approval_rate": 0.95
+  },
+  "frozen_cutoffs": {
+    "cutoff": 0.2613065326633166,
+    "bands": {
+      "approve_le": 0.2613065326633166,
+      "review_high": 0.34666666666666673
+    },
+    "threshold_source": "oof_validation"
+  },
+  "calibration_method": "isotonic",
+  "cv_test_metrics": {
+    "auc": {
+      "point": 0.7992261904761905,
+      "low": 0.7297155067784794,
+      "high": 0.8679760220040987
+    },
+    "gini": 0.598452380952381,
+    "ks": {
+      "point": 0.5190476190476083,
+      "low": 0.4135958690852626,
+      "high": 0.6590136505991169
+    },
+    "brier": 0.16009984173290984,
+    "ece": 0.05446851304028659
+  },
+  "lock_test_note": "threshold chosen on OOF only; locked test opened once at final stage."
+}
